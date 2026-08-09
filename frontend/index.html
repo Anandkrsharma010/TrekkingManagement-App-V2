@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TMA V2 - Trekking Management Application</title>
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            var div = document.getElementById('debug-error-banner');
+            if (!div) {
+                div = document.createElement('div');
+                div.id = 'debug-error-banner';
+                div.style.cssText = 'position:fixed;top:0;left:0;width:100%;z-index:999999;background:#dc2626;color:white;padding:16px;font-family:system-ui,sans-serif;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+                (document.body || document.documentElement).appendChild(div);
+            }
+            div.innerHTML = '<strong>⚠️ TMA App Diagnostics:</strong> JavaScript Error: ' + msg + ' (Line ' + line + ')';
+            return false;
+        };
+    </script>
+    <!-- Bootstrap 5 CSS -->
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="/static/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="/static/js/chart.js"></script>
+    <!-- Vue 3 JS -->
+    <script src="/static/js/vue.global.js"></script>
+    <!-- Bootstrap JS -->
+    <script src="/static/js/bootstrap.bundle.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #0f766e;
+            --primary-hover: #0d9488;
+            --accent-color: #f59e0b;
+            --bg-dark: #0f172a;
+            --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+        }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: #0f766e !important;
+        }
+        .hero-banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f766e 100%);
+            color: white;
+            padding: 60px 0 50px;
+            border-radius: 0 0 24px 24px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+        .card-custom {
+            border: none;
+            border-radius: 16px;
+            background: white;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .card-custom:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12);
+        }
+        .badge-difficulty-easy { background-color: #10b981; color: white; }
+        .badge-difficulty-moderate { background-color: #f59e0b; color: white; }
+        .badge-difficulty-hard { background-color: #ef4444; color: white; }
+        
+        .stat-card {
+            border-left: 5px solid var(--primary-color);
+        }
+        .btn-primary-custom {
+            background-color: var(--primary-color);
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 10px 20px;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+        .btn-primary-custom:hover {
+            background-color: var(--primary-hover);
+            color: white;
+        }
+        .progress-bar-custom {
+            background: linear-gradient(90deg, #0f766e, #14b8a6);
+        }
+        .nav-pills .nav-link.active {
+            background-color: var(--primary-color);
+        }
+        footer {
+            margin-top: auto;
+            background-color: #0f172a;
+            color: #94a3b8;
+            padding: 24px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Navigation Header -->
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom sticky-top shadow-sm py-3">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2" href="#" @click.prevent="currentTab = 'treks'">
+                    <i class="fa-solid fa-mountain-sun fa-xl"></i>
+                    <span>TMA <span class="badge bg-dark text-white rounded-pill fs-7">V2</span></span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-2">
+                        <li class="nav-item">
+                            <a class="nav-link" :class="{active: currentTab === 'treks'}" href="#" @click.prevent="currentTab = 'treks'">
+                                <i class="fa-solid fa-compass me-1"></i> Explore Treks
+                            </a>
+                        </li>
+                        <template v-if="user">
+                            <li class="nav-item" v-if="user.role === 'user'">
+                                <a class="nav-link" :class="{active: currentTab === 'my-bookings'}" href="#" @click.prevent="loadMyBookings(); currentTab = 'my-bookings'">
+                                    <i class="fa-solid fa-ticket me-1"></i> My Bookings
+                                </a>
+                            </li>
+                            <li class="nav-item" v-if="user.role === 'staff' || user.role === 'admin'">
+                                <a class="nav-link" :class="{active: currentTab === 'staff-dashboard'}" href="#" @click.prevent="loadStaffTreks(); currentTab = 'staff-dashboard'">
+                                    <i class="fa-solid fa-clipboard-check me-1"></i> Staff Portal
+                                </a>
+                            </li>
+                            <li class="nav-item" v-if="user.role === 'admin'">
+                                <a class="nav-link text-danger fw-semibold" :class="{active: currentTab === 'admin-dashboard'}" href="#" @click.prevent="loadAdminData(); currentTab = 'admin-dashboard'">
+                                    <i class="fa-solid fa-user-shield me-1"></i> Admin Dashboard
+                                </a>
+                            </li>
+                        </template>
+                    </ul>
+                    
+                    <div class="d-flex align-items-center gap-3">
+                        <template v-if="user">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle rounded-pill px-3" type="button" data-bs-toggle="dropdown">
+                                        <i class="fa-solid fa-circle-user me-1 text-teal"></i> {{ user.name }} ({{ user.role.toUpperCase() }})
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow">
+                                        <li><span class="dropdown-item-text text-muted small">{{ user.email }}</span></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item" href="#" @click.prevent="openNotificationsModal"><i class="fa-solid fa-bell me-2"></i> Notifications</a></li>
+                                        <li><a class="dropdown-item" href="#" @click.prevent="openProfileModal"><i class="fa-solid fa-user-gear me-2"></i> Edit Profile</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-danger" href="#" @click.prevent="logout"><i class="fa-solid fa-right-from-bracket me-2"></i> Logout</a></li>
+                                    </ul>
+                                </div>
+                                <button class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="logout" title="Logout from session">
+                                    <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                                </button>
+                            </div>
+                        </template>
+                        <template v-else>
+                            <button class="btn btn-outline-dark btn-sm rounded-pill px-3" @click="showLoginModal = true">Log In</button>
+                            <button class="btn btn-primary-custom btn-sm rounded-pill px-3" @click="showRegisterModal = true">Register</button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Global Toast Alert Message -->
+        <div v-if="alertMessage" :class="['alert', 'alert-' + alertType, 'alert-dismissible', 'fade', 'show', 'm-3', 'shadow-sm']" role="alert">
+            <i class="fa-solid me-2" :class="alertType === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'"></i>
+            {{ alertMessage }}
+            <button type="button" class="btn-close" @click="alertMessage = ''"></button>
+        </div>
+
+        <!-- HERO BANNER (Visible on Treks tab) -->
+        <div v-if="currentTab === 'treks' || !user" class="hero-banner mb-4">
+            <div class="container text-center">
+                <h1 class="display-5 fw-bold mb-2">Discover Extraordinary Treks</h1>
+                <p class="lead opacity-75 mb-4">Manage, book, and explore wilderness adventures across top destinations.</p>
+
+                <!-- Search & Filter Bar -->
+                <div class="row justify-content-center">
+                    <div class="col-lg-10">
+                        <div class="card p-3 shadow-lg border-0 rounded-4">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-5">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white border-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                                        <input type="text" v-model="searchQuery" class="form-control border-0" placeholder="Search trek name or location...">
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <select v-model="difficultyFilter" class="form-select border-0">
+                                        <option value="">All Difficulties</option>
+                                        <option value="Easy">Easy</option>
+                                        <option value="Moderate">Moderate</option>
+                                        <option value="Hard">Hard</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" v-model.number="maxPriceFilter" class="form-control border-0" placeholder="Max Price ₹">
+                                </div>
+                                <div class="col-md-2">
+                                    <button class="btn btn-primary-custom w-100" @click="fetchTreks">Filter</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN CONTAINER -->
+        <div class="container mb-5">
+
+            <!-- TAB 1: EXPLORE TREKS (Public/Trekkers) -->
+            <div v-if="currentTab === 'treks' || !user">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="fw-bold mb-0">Upcoming Trekking Routes</h3>
+                    <span class="badge bg-teal text-teal-bg p-2 px-3 rounded-pill bg-light border">
+                        <i class="fa-solid fa-bolt me-1 text-warning"></i> Caching Enabled (Redis)
+                    </span>
+                </div>
+
+                <div v-if="loading" class="text-center py-5">
+                    <div class="spinner-border text-teal" role="status"></div>
+                    <p class="text-muted mt-2">Loading treks...</p>
+                </div>
+
+                <div v-else-if="!filteredTreks || filteredTreks.length === 0" class="text-center py-5 bg-white rounded-4 shadow-sm p-4">
+                    <i class="fa-solid fa-mountain fa-3x text-muted mb-3"></i>
+                    <h4>No treks found</h4>
+                    <p class="text-muted">Try adjusting your search criteria or difficulty filters.</p>
+                </div>
+
+                <div v-else class="row g-4">
+                    <div v-for="trek in filteredTreks" :key="trek.id" class="col-md-6 col-lg-4">
+                        <div class="card card-custom h-100">
+                            <div class="card-body d-flex flex-column p-4">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span :class="['badge', 'px-3', 'py-2', 'rounded-pill', getDifficultyBadgeClass(trek.difficulty)]">
+                                        {{ trek.difficulty }}
+                                    </span>
+                                    <span class="fw-bold fs-5 text-teal">₹{{ trek.price }}</span>
+                                </div>
+                                <h5 class="card-title fw-bold text-dark mb-1">{{ trek.name }}</h5>
+                                <p class="text-muted small mb-3"><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ trek.location }}</p>
+                                
+                                <p class="card-text text-secondary small flex-grow-1 mb-3">{{ trek.description }}</p>
+
+                                <div class="bg-light p-3 rounded-3 mb-3 small">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span><i class="fa-regular fa-clock me-1"></i> Duration:</span>
+                                        <strong>{{ trek.duration }} Days</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span><i class="fa-regular fa-calendar-days me-1"></i> Start Date:</span>
+                                        <strong>{{ trek.start_date }}</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span><i class="fa-solid fa-user-shield me-1"></i> Guide:</span>
+                                        <strong>{{ trek.assigned_staff_name }}</strong>
+                                    </div>
+                                </div>
+
+                                <!-- Slot Progress Bar -->
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span class="fw-semibold">Available Slots</span>
+                                        <span class="fw-bold" :class="trek.available_slots > 0 ? 'text-success' : 'text-danger'">
+                                            {{ trek.available_slots }} / {{ trek.total_slots }}
+                                        </span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar progress-bar-custom" :style="{ width: ((trek.total_slots - trek.available_slots) / trek.total_slots * 100) + '%' }"></div>
+                                    </div>
+                                </div>
+
+                                <button class="btn btn-primary-custom w-100 mt-auto" :disabled="trek.available_slots === 0 || trek.status !== 'Open'" @click="openBookingModal(trek)">
+                                    <span v-if="trek.available_slots === 0">Fully Booked</span>
+                                    <span v-else-if="trek.status !== 'Open'">Trek {{ trek.status }}</span>
+                                    <span v-else><i class="fa-solid fa-bolt me-1"></i> Book Now</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: MY BOOKINGS (Trekker) -->
+            <div v-if="currentTab === 'my-bookings'">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">My Trekking Bookings</h3>
+                        <p class="text-muted mb-0">View your active registrations, status, and download history.</p>
+                    </div>
+                    <button class="btn btn-outline-dark rounded-pill" @click="exportCSV">
+                        <i class="fa-solid fa-file-csv me-1 text-success"></i> Export History (Async Celery)
+                    </button>
+                </div>
+
+                <div v-if="!myBookings || myBookings.length === 0" class="text-center py-5 bg-white rounded-4 shadow-sm p-4">
+                    <i class="fa-solid fa-ticket-simple fa-3x text-muted mb-3"></i>
+                    <h4>No bookings found</h4>
+                    <p class="text-muted">You haven't booked any treks yet.</p>
+                    <button class="btn btn-primary-custom" @click="currentTab = 'treks'">Browse Treks</button>
+                </div>
+
+                <div v-else class="table-responsive bg-white rounded-4 shadow-sm p-3">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Trek Name</th>
+                                <th>Location</th>
+                                <th>Dates</th>
+                                <th>Slots</th>
+                                <th>Total Price</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="b in myBookings" :key="b.id">
+                                <td class="fw-bold">#{{ b.id }}</td>
+                                <td>{{ b.trek_name }}</td>
+                                <td>{{ b.location }}</td>
+                                <td class="small">{{ b.start_date }} to {{ b.end_date }}</td>
+                                <td>{{ b.slots_booked }}</td>
+                                <td class="fw-bold text-teal">₹{{ b.total_price }}</td>
+                                <td>
+                                    <span :class="['badge', b.status === 'Booked' ? 'bg-success' : (b.status === 'Cancelled' ? 'bg-danger' : 'bg-secondary')]">
+                                        {{ b.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <button v-if="b.status === 'Booked'" class="btn btn-outline-danger btn-sm rounded-pill" @click="cancelBooking(b.id)">
+                                        Cancel
+                                    </button>
+                                    <span v-else class="text-muted small">N/A</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 3: STAFF DASHBOARD -->
+            <div v-if="currentTab === 'staff-dashboard'">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">Trek Staff Management Console</h3>
+                        <p class="text-muted mb-0">View assigned treks, manage slots/status, and view registered participants.</p>
+                    </div>
+                    <button class="btn btn-outline-danger rounded-pill px-3" @click="logout">
+                        <i class="fa-solid fa-right-from-bracket me-1"></i> Logout Staff
+                    </button>
+                </div>
+
+                <div v-if="!staffTreks || staffTreks.length === 0" class="text-center py-5 bg-white rounded-4 shadow-sm p-4">
+                    <i class="fa-solid fa-clipboard-list fa-3x text-muted mb-3"></i>
+                    <h4>No assigned treks</h4>
+                    <p class="text-muted">You do not have any treks assigned to you currently.</p>
+                </div>
+
+                <div v-else class="row g-4">
+                    <div v-for="st in staffTreks" :key="st.id" class="col-md-6">
+                        <div class="card card-custom p-4 border">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h5 class="fw-bold mb-0">{{ st.name }}</h5>
+                                <span :class="['badge', 'px-3', 'py-2', 'rounded-pill', st.status === 'Open' ? 'bg-success' : (st.status === 'In Progress' ? 'bg-primary' : (st.status === 'Completed' ? 'bg-dark' : 'bg-warning'))]">
+                                    <i :class="st.status === 'In Progress' ? 'fa-solid fa-person-hiking me-1' : (st.status === 'Completed' ? 'fa-solid fa-flag-checkered me-1' : '')"></i>
+                                    {{ st.status }}
+                                </span>
+                            </div>
+                            <p class="text-muted small mb-3"><i class="fa-solid fa-location-dot text-danger me-1"></i> {{ st.location }} | Start: {{ st.start_date }}</p>
+
+                            <div class="row g-2 mb-3 bg-light p-3 rounded-3">
+                                <div class="col-6">
+                                    <span class="small text-muted">Registered Users:</span>
+                                    <h6 class="fw-bold text-primary mb-0">{{ st.registered_users_count }} trekkers</h6>
+                                </div>
+                                <div class="col-6">
+                                    <span class="small text-muted">Available Slots:</span>
+                                    <h6 class="fw-bold text-dark mb-0">{{ st.available_slots }} / {{ st.total_slots }}</h6>
+                                </div>
+                            </div>
+
+                            <!-- Quick Action Buttons for Marking Started / Completed -->
+                            <div class="mb-3 d-flex gap-2">
+                                <button class="btn btn-sm btn-outline-primary rounded-pill flex-fill" :disabled="st.status === 'In Progress'" @click="quickUpdateTrekStatus(st, 'In Progress')">
+                                    <i class="fa-solid fa-play me-1"></i> Mark Started
+                                </button>
+                                <button class="btn btn-sm btn-outline-dark rounded-pill flex-fill" :disabled="st.status === 'Completed'" @click="quickUpdateTrekStatus(st, 'Completed')">
+                                    <i class="fa-solid fa-flag-checkered me-1"></i> Mark Completed
+                                </button>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-outline-success btn-sm rounded-pill flex-fill" @click="viewParticipants(st)">
+                                    <i class="fa-solid fa-users me-1"></i> Manage Participants
+                                </button>
+                                <button class="btn btn-primary-custom btn-sm rounded-pill flex-fill" @click="openStaffEditModal(st)">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i> Edit Slots/Status
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: ADMIN DASHBOARD -->
+            <div v-if="currentTab === 'admin-dashboard' && user && user.role === 'admin'">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">Super Admin Control Center</h3>
+                        <p class="text-muted mb-0">Overview of users, staff, treks, analytics, and Celery batch jobs.</p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-dark rounded-pill" @click="openAddTrekModal">
+                            <i class="fa-solid fa-plus me-1"></i> New Trek
+                        </button>
+                        <button class="btn btn-outline-primary rounded-pill" @click="openAddStaffModal">
+                            <i class="fa-solid fa-user-plus me-1"></i> Add Staff
+                        </button>
+                        <button class="btn btn-danger rounded-pill px-3" @click="logout">
+                            <i class="fa-solid fa-right-from-bracket me-1"></i> Logout Admin
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <div class="card card-custom stat-card p-3">
+                            <span class="text-muted small fw-semibold">TOTAL TREKS</span>
+                            <h2 class="fw-bold text-teal mb-0">{{ adminStats.total_treks || 0 }}</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-custom stat-card p-3" style="border-left-color: #3b82f6;">
+                            <span class="text-muted small fw-semibold">TOTAL TREKKERS</span>
+                            <h2 class="fw-bold text-primary mb-0">{{ adminStats.total_users || 0 }}</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-custom stat-card p-3" style="border-left-color: #8b5cf6;">
+                            <span class="text-muted small fw-semibold">STAFF MEMBERS</span>
+                            <h2 class="fw-bold text-purple mb-0">{{ adminStats.total_staff || 0 }}</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-custom stat-card p-3" style="border-left-color: #10b981;">
+                            <span class="text-muted small fw-semibold">TOTAL REVENUE</span>
+                            <h2 class="fw-bold text-success mb-0">₹{{ adminStats.total_revenue || 0 }}</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Celery Batch Jobs Controls -->
+                <div class="card p-3 mb-4 bg-light border-0 rounded-4 shadow-sm">
+                    <h5 class="fw-bold mb-2"><i class="fa-solid fa-gears me-2 text-primary"></i> Celery Batch & Scheduled Jobs</h5>
+                    <p class="text-muted small">Execute or test automated background jobs configured via Celery & Redis.</p>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-success btn-sm rounded-pill" @click="triggerMonthlyReport">
+                            <i class="fa-solid fa-file-invoice me-1"></i> Trigger Monthly Activity HTML Report
+                        </button>
+                        <button class="btn btn-outline-warning text-dark btn-sm rounded-pill" @click="triggerDailyReminders">
+                            <i class="fa-solid fa-clock-notification me-1"></i> Trigger Daily Reminders Job
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Admin Management Tabs & Quick Actions -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <ul class="nav nav-pills" id="adminTabs">
+                        <li class="nav-item">
+                            <button class="nav-link" :class="{active: adminSubTab === 'treks'}" @click="adminSubTab = 'treks'">Manage Treks</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" :class="{active: adminSubTab === 'users'}" @click="adminSubTab = 'users'">Manage Users & Staff</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" :class="{active: adminSubTab === 'bookings'}" @click="adminSubTab = 'bookings'">All Bookings</button>
+                        </li>
+                    </ul>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-primary btn-sm rounded-pill px-3" @click="openAddStaffModal">
+                            <i class="fa-solid fa-user-plus me-1"></i> Add Trek Staff
+                        </button>
+                        <button class="btn btn-primary-custom btn-sm rounded-pill px-3" @click="openAddTrekModal">
+                            <i class="fa-solid fa-plus me-1"></i> Create Trek Route
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sub-tab 1: Treks Table -->
+                <div v-if="adminSubTab === 'treks'" class="bg-white p-3 rounded-4 shadow-sm table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Location</th>
+                                <th>Difficulty</th>
+                                <th>Price</th>
+                                <th>Slots</th>
+                                <th>Staff</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="t in allAdminTreks" :key="t.id">
+                                <td class="fw-bold">{{ t.name }}</td>
+                                <td>{{ t.location }}</td>
+                                <td><span :class="['badge', getDifficultyBadgeClass(t.difficulty)]">{{ t.difficulty }}</span></td>
+                                <td>₹{{ t.price }}</td>
+                                <td>{{ t.available_slots }} / {{ t.total_slots }}</td>
+                                <td>{{ t.assigned_staff_name }}</td>
+                                <td><span class="badge bg-secondary">{{ t.status }}</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary me-1 rounded-circle" @click="editTrek(t)"><i class="fa-solid fa-pen"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger rounded-circle" @click="deleteTrek(t.id)"><i class="fa-solid fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Sub-tab 2: Users & Staff Management -->
+                <div v-if="adminSubTab === 'users'" class="bg-white p-3 rounded-4 shadow-sm table-responsive">
+                    <div class="row g-2 mb-3 align-items-center">
+                        <div class="col-md-5">
+                            <input type="text" v-model="adminUserSearch" @input="fetchAdminUsers" class="form-control" placeholder="Search user by name or email...">
+                        </div>
+                        <div class="col-md-3">
+                            <select v-model="adminRoleFilter" @change="fetchAdminUsers" class="form-select">
+                                <option value="">All Roles</option>
+                                <option value="user">Trekker User</option>
+                                <option value="staff">Trek Staff</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-primary-custom btn-sm rounded-pill px-3 py-2" @click="openAddStaffModal">
+                                <i class="fa-solid fa-user-plus me-1"></i> Add Trek Staff Member
+                            </button>
+                        </div>
+                    </div>
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="u in adminUsers" :key="u.id">
+                                <td>#{{ u.id }}</td>
+                                <td class="fw-bold">{{ u.name }}</td>
+                                <td>{{ u.email }}</td>
+                                <td><span :class="['badge', u.role === 'staff' ? 'bg-purple text-white bg-primary' : 'bg-info text-dark']">{{ u.role }}</span></td>
+                                <td>
+                                    <span :class="['badge', u.status === 'active' ? 'bg-success' : 'bg-danger']">{{ u.status }}</span>
+                                </td>
+                                <td>
+                                    <button v-if="u.status === 'active' && u.role !== 'admin'" class="btn btn-sm btn-outline-danger rounded-pill" @click="changeUserStatus(u.id, 'blacklisted')">Blacklist</button>
+                                    <button v-else-if="u.role !== 'admin'" class="btn btn-sm btn-outline-success rounded-pill" @click="changeUserStatus(u.id, 'active')">Activate</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Sub-tab 3: All Bookings -->
+                <div v-if="adminSubTab === 'bookings'" class="bg-white p-3 rounded-4 shadow-sm table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Trekker Name</th>
+                                <th>Email</th>
+                                <th>Trek Name</th>
+                                <th>Slots</th>
+                                <th>Total Price</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="b in adminBookings" :key="b.id">
+                                <td>#{{ b.id }}</td>
+                                <td class="fw-bold">{{ b.user_name }}</td>
+                                <td>{{ b.user_email }}</td>
+                                <td>{{ b.trek_name }}</td>
+                                <td>{{ b.slots_booked }}</td>
+                                <td class="fw-bold text-teal">₹{{ b.total_price }}</td>
+                                <td><span :class="['badge', b.status === 'Booked' ? 'bg-success' : 'bg-danger']">{{ b.status }}</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div> <!-- END CONTAINER -->
+
+        <!-- MODAL: LOGIN -->
+        <div v-if="showLoginModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-header-title fw-bold fs-4">Welcome Back</h5>
+                        <button type="button" class="btn-close" @click="showLoginModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="login">
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Email Address</label>
+                                <input type="email" v-model="loginForm.email" class="form-control" required placeholder="admin@trek.com">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Password</label>
+                                <input type="password" v-model="loginForm.password" class="form-control" required placeholder="••••••••">
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100 mb-2">Log In</button>
+                            <div class="text-center small mb-3">
+                                Don't have a Trekker account? <a href="#" @click.prevent="showLoginModal = false; showRegisterModal = true;" class="text-teal fw-semibold">Register here</a>
+                            </div>
+                            <div class="text-center small text-muted border-top pt-2">
+                                Demo Accounts:<br>
+                                Admin: <code>admin@trek.com</code> / <code>admin123</code><br>
+                                Staff: <code>alex.staff@trek.com</code> / <code>staff123</code><br>
+                                Trekker: <code>trekker@gmail.com</code> / <code>user123</code>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: REGISTER -->
+        <div v-if="showRegisterModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4">Create Trekker Account</h5>
+                        <button type="button" class="btn-close" @click="showRegisterModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="register">
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Full Name</label>
+                                <input type="text" v-model="registerForm.name" class="form-control" required placeholder="John Doe">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Email Address</label>
+                                <input type="email" v-model="registerForm.email" class="form-control" required placeholder="john@example.com">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Contact Number</label>
+                                <input type="text" v-model="registerForm.contact" class="form-control" placeholder="+1-555-0199">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Password</label>
+                                <input type="password" v-model="registerForm.password" class="form-control" required minlength="4">
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100 mb-2">Register & Log In</button>
+                            <div class="text-center small mt-2">
+                                Already have an account? <a href="#" @click.prevent="showRegisterModal = false; showLoginModal = true;" class="text-teal fw-semibold">Log In here</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: BOOKING & PAYMENT SIMULATION -->
+        <div v-if="selectedTrekForBooking" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-4">
+                    <div class="modal-header border-0 pb-0">
+                        <div>
+                            <h5 class="fw-bold fs-4 mb-1">Book & Pay: {{ selectedTrekForBooking.name }}</h5>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3">
+                                <i class="fa-solid fa-location-dot me-1"></i> {{ selectedTrekForBooking.location }}
+                            </span>
+                        </div>
+                        <button type="button" class="btn-close" @click="selectedTrekForBooking = null"></button>
+                    </div>
+                    <div class="modal-body pt-3">
+                        <p class="text-muted small mb-3">{{ selectedTrekForBooking.description }}</p>
+
+                        <!-- Slot Selection -->
+                        <div class="mb-3">
+                            <label class="form-label small text-muted fw-semibold">Select Number of Slots</label>
+                            <input type="number" v-model.number="bookingSlots" min="1" :max="selectedTrekForBooking.available_slots" class="form-control form-control-lg rounded-3">
+                            <div class="form-text small text-muted d-flex justify-content-between">
+                                <span>Max available: {{ selectedTrekForBooking.available_slots }} slots</span>
+                                <span>Duration: {{ selectedTrekForBooking.duration }} Days</span>
+                            </div>
+                        </div>
+
+                        <!-- Price Breakdown -->
+                        <div class="bg-light p-3 rounded-3 mb-3 border">
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Price per Slot:</span>
+                                <strong>₹{{ selectedTrekForBooking.price.toLocaleString() }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted mt-1">
+                                <span>Slots Booked:</span>
+                                <strong>{{ bookingSlots }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between text-teal fw-bold fs-5 mt-2 border-top pt-2">
+                                <span>Total Payment:</span>
+                                <span>₹{{ (selectedTrekForBooking.price * bookingSlots).toLocaleString() }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Simulated Payment Method Selection -->
+                        <div class="mb-3">
+                            <label class="form-label small text-muted fw-semibold">Select Payment Gateway</label>
+                            <div class="btn-group w-100 mb-3" role="group">
+                                <button type="button" :class="['btn', 'btn-sm', paymentMethod === 'card' ? 'btn-dark' : 'btn-outline-secondary']" @click="paymentMethod = 'card'">
+                                    <i class="fa-solid fa-credit-card me-1"></i> Card
+                                </button>
+                                <button type="button" :class="['btn', 'btn-sm', paymentMethod === 'upi' ? 'btn-dark' : 'btn-outline-secondary']" @click="paymentMethod = 'upi'">
+                                    <i class="fa-solid fa-mobile-screen-button me-1"></i> UPI / GPay
+                                </button>
+                                <button type="button" :class="['btn', 'btn-sm', paymentMethod === 'netbanking' ? 'btn-dark' : 'btn-outline-secondary']" @click="paymentMethod = 'netbanking'">
+                                    <i class="fa-solid fa-building-columns me-1"></i> Net Banking
+                                </button>
+                            </div>
+
+                            <!-- Card Inputs -->
+                            <div v-if="paymentMethod === 'card'" class="p-3 bg-white rounded-3 border">
+                                <div class="mb-2">
+                                    <label class="form-label micro-text text-muted">Card Number</label>
+                                    <input type="text" v-model="paymentCard.number" class="form-control form-control-sm" placeholder="4532 0000 0000 8892">
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="form-label micro-text text-muted">Expiry</label>
+                                        <input type="text" v-model="paymentCard.expiry" class="form-control form-control-sm" placeholder="12/28">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label micro-text text-muted">CVV</label>
+                                        <input type="password" v-model="paymentCard.cvv" class="form-control form-control-sm" placeholder="321">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- UPI Input -->
+                            <div v-else-if="paymentMethod === 'upi'" class="p-3 bg-white rounded-3 border">
+                                <label class="form-label micro-text text-muted">VPA / UPI ID</label>
+                                <input type="text" v-model="paymentUPI" class="form-control form-control-sm" placeholder="user@okicici">
+                            </div>
+
+                            <!-- Netbanking -->
+                            <div v-else class="p-3 bg-white rounded-3 border text-center small text-muted">
+                                Select bank at checkout. Instant simulation mode active.
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary-custom btn-lg w-100 fw-bold shadow-sm" @click="confirmBooking">
+                            <i class="fa-solid fa-lock me-1"></i> Pay ₹{{ (selectedTrekForBooking.price * bookingSlots).toLocaleString() }} & Confirm Booking
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: PARTICIPANTS LIST & MANAGEMENT (Staff) -->
+        <div v-if="participantsModalData" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-4">
+                    <div class="modal-header border-0 pb-0">
+                        <div>
+                            <h5 class="fw-bold fs-4 mb-1">Participant Roster: {{ participantsModalData.trek.name }}</h5>
+                            <p class="text-muted small mb-0">View registered trekkers and manage participant bookings.</p>
+                        </div>
+                        <button type="button" class="btn-close" @click="participantsModalData = null"></button>
+                    </div>
+                    <div class="modal-body pt-3">
+                        <div v-if="!participantsModalData || !participantsModalData.participants || participantsModalData.participants.length === 0" class="text-center py-4 text-muted">
+                            <i class="fa-solid fa-users-slash fa-2x mb-2 text-muted"></i>
+                            <p class="mb-0">No trekkers registered for this trek yet.</p>
+                        </div>
+                        <div v-else class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Trekker Name</th>
+                                        <th>Email</th>
+                                        <th>Contact</th>
+                                        <th>Slots</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="p in participantsModalData.participants" :key="p.booking_id">
+                                        <td class="fw-bold">{{ p.name }}</td>
+                                        <td class="small">{{ p.email }}</td>
+                                        <td class="small">{{ p.contact || 'N/A' }}</td>
+                                        <td><span class="badge bg-secondary">{{ p.slots_booked }} slot(s)</span></td>
+                                        <td>
+                                            <span :class="['badge', p.status === 'Booked' ? 'bg-success' : 'bg-danger']">
+                                                {{ p.status }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <button v-if="p.status === 'Booked'" class="btn btn-outline-danger btn-sm rounded-pill" @click="manageParticipantBooking(p.booking_id, 'Cancelled')">
+                                                <i class="fa-solid fa-user-minus me-1"></i> Cancel Booking
+                                            </button>
+                                            <span v-else class="text-muted small">Cancelled</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: ADD / EDIT TREK (Admin) -->
+        <div v-if="showTrekModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4">{{ trekForm.id ? 'Edit Trek' : 'Create New Trek' }}</h5>
+                        <button type="button" class="btn-close" @click="showTrekModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="saveTrek">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small">Trek Name</label>
+                                    <input type="text" v-model="trekForm.name" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Location</label>
+                                    <input type="text" v-model="trekForm.location" class="form-control" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Difficulty</label>
+                                    <select v-model="trekForm.difficulty" class="form-select">
+                                        <option value="Easy">Easy</option>
+                                        <option value="Moderate">Moderate</option>
+                                        <option value="Hard">Hard</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Duration (Days)</label>
+                                    <input type="number" v-model.number="trekForm.duration" class="form-control" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Price (₹)</label>
+                                    <input type="number" v-model.number="trekForm.price" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Total Slots</label>
+                                    <input type="number" v-model.number="trekForm.total_slots" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Assign Trek Staff</label>
+                                    <select v-model="trekForm.assigned_staff_id" class="form-select">
+                                        <option :value="null">Unassigned</option>
+                                        <option v-for="st in staffList" :key="st.id" :value="st.id">{{ st.name }} ({{ st.email }})</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Start Date</label>
+                                    <input type="date" v-model="trekForm.start_date" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">End Date</label>
+                                    <input type="date" v-model="trekForm.end_date" class="form-control" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small">Description</label>
+                                    <textarea v-model="trekForm.description" class="form-control" rows="3"></textarea>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100 mt-4">Save Trek Route</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: ADD STAFF (Admin) -->
+        <div v-if="showAddStaffModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4">Add Trek Staff Member</h5>
+                        <button type="button" class="btn-close" @click="showAddStaffModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="saveStaff">
+                            <div class="mb-3">
+                                <label class="form-label small">Full Name</label>
+                                <input type="text" v-model="staffForm.name" class="form-control" required placeholder="Alex River">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Email Address</label>
+                                <input type="email" v-model="staffForm.email" class="form-control" required placeholder="alex@trek.com">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Contact Number</label>
+                                <input type="text" v-model="staffForm.contact" class="form-control" placeholder="+1-555-0192">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Expertise / Certification</label>
+                                <input type="text" v-model="staffForm.expertise" class="form-control" placeholder="Alpine & Rock Climbing">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Password</label>
+                                <input type="password" v-model="staffForm.password" class="form-control" required placeholder="••••••••">
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100">Create Staff Account</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: STAFF UPDATE TREK STATUS / SLOTS -->
+        <div v-if="selectedStaffTrek" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4">Update Trek: {{ selectedStaffTrek.name }}</h5>
+                        <button type="button" class="btn-close" @click="selectedStaffTrek = null"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="updateStaffTrekStatus">
+                            <div class="mb-3">
+                                <label class="form-label small">Available Slots</label>
+                                <input type="number" v-model.number="staffTrekForm.available_slots" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Trek Status</label>
+                                <select v-model="staffTrekForm.status" class="form-select">
+                                    <option value="Open">Open (Registrations Open)</option>
+                                    <option value="In Progress">In Progress (Trek Started)</option>
+                                    <option value="Closed">Closed (Registrations Closed)</option>
+                                    <option value="Completed">Completed (Trek Finished)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100">Save Changes</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: NOTIFICATIONS -->
+        <div v-if="showNotificationsModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4"><i class="fa-solid fa-bell text-teal me-2"></i> Your Notifications</h5>
+                        <button type="button" class="btn-close" @click="showNotificationsModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div v-if="!notificationsList || notificationsList.length === 0" class="text-center py-4 text-muted">
+                            No notifications yet.
+                        </div>
+                        <ul v-else class="list-group list-group-flush">
+                            <li v-for="n in notificationsList" :key="n.id" class="list-group-item px-0">
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted">{{ n.created_at }}</small>
+                                </div>
+                                <p class="mb-0 small text-dark mt-1">{{ n.message }}</p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: PROFILE EDIT -->
+        <div v-if="showProfileModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 p-3">
+                    <div class="modal-header border-0">
+                        <h5 class="fw-bold fs-4">Edit Profile</h5>
+                        <button type="button" class="btn-close" @click="showProfileModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="updateProfile">
+                            <div class="mb-3">
+                                <label class="form-label small">Full Name</label>
+                                <input type="text" v-model="profileForm.name" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Contact Number</label>
+                                <input type="text" v-model="profileForm.contact" class="form-control">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">New Password (leave blank to keep current)</label>
+                                <input type="password" v-model="profileForm.password" class="form-control">
+                            </div>
+                            <button type="submit" class="btn btn-primary-custom w-100">Update Profile</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center">
+            <div class="container">
+                <p class="mb-0 small">&copy; 2026 Trekking Management Application (TMA V2). All rights reserved.</p>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Vue 3 Application Logic -->
+    <script>
+        function initTmaApp() {
+            const VueObj = window.Vue || window.Vue3 || (typeof Vue !== 'undefined' ? Vue : null);
+            if (!VueObj) {
+                console.error('Vue 3 library not loaded');
+                return;
+            }
+            const { createApp, ref, computed, onMounted } = VueObj;
+
+            const app = createApp({
+                setup() {
+                const currentTab = ref('treks');
+                const adminSubTab = ref('treks');
+                const loading = ref(false);
+                const alertMessage = ref('');
+                const alertType = ref('success');
+
+                let initialUser = null;
+                try {
+                    const raw = localStorage.getItem('tma_user');
+                    if (raw && raw !== 'undefined' && raw !== 'null') {
+                        initialUser = JSON.parse(raw);
+                    }
+                } catch (e) {
+                    console.warn('Invalid user storage cleared');
+                    localStorage.removeItem('tma_user');
+                    localStorage.removeItem('tma_token');
+                }
+
+                const token = ref(localStorage.getItem('tma_token') || '');
+                const user = ref(initialUser);
+
+                // Data arrays
+                const treks = ref([]);
+                const myBookings = ref([]);
+                const staffTreks = ref([]);
+                const adminStats = ref({});
+                const adminUsers = ref([]);
+                const adminBookings = ref([]);
+                const staffList = ref([]);
+                const allAdminTreks = ref([]);
+
+                // Search & Filters
+                const searchQuery = ref('');
+                const difficultyFilter = ref('');
+                const maxPriceFilter = ref(null);
+                const adminUserSearch = ref('');
+                const adminRoleFilter = ref('');
+
+                // Modals State
+                const showLoginModal = ref(false);
+                const showRegisterModal = ref(false);
+                const showTrekModal = ref(false);
+                const showAddStaffModal = ref(false);
+                const showProfileModal = ref(false);
+                const showNotificationsModal = ref(false);
+                const selectedTrekForBooking = ref(null);
+                const selectedStaffTrek = ref(null);
+                const bookingSlots = ref(1);
+                const paymentMethod = ref('card');
+                const paymentCard = ref({ number: '4532 •••• •••• 8892', expiry: '12/28', cvv: '321' });
+                const paymentUPI = ref('trekker@upi');
+                const participantsModalData = ref(null);
+                const notificationsList = ref([]);
+
+                // Forms
+                const loginForm = ref({ email: '', password: '' });
+                const registerForm = ref({ name: '', email: '', contact: '', password: '' });
+                const staffForm = ref({ name: '', email: '', contact: '', expertise: '', password: '' });
+                const profileForm = ref({ name: '', contact: '', password: '' });
+                const staffTrekForm = ref({ available_slots: 0, status: 'Open' });
+                const trekForm = ref({ id: null, name: '', location: '', difficulty: 'Moderate', duration: 3, total_slots: 20, price: 5000, start_date: '', end_date: '', description: '', assigned_staff_id: null });
+
+                const showAlert = (msg, type = 'success') => {
+                    alertMessage.value = msg;
+                    alertType.value = type;
+                    setTimeout(() => alertMessage.value = '', 5000);
+                };
+
+                const getHeaders = () => {
+                    const h = { 'Content-Type': 'application/json' };
+                    if (token.value) h['Authorization'] = 'Bearer ' + token.value;
+                    return h;
+                };
+
+                const fetchTreks = async () => {
+                    loading.value = true;
+                    try {
+                        let url = '/api/treks';
+                        const params = new URLSearchParams();
+                        if (searchQuery.value) params.append('search', searchQuery.value);
+                        if (difficultyFilter.value) params.append('difficulty', difficultyFilter.value);
+                        if (maxPriceFilter.value) params.append('max_price', maxPriceFilter.value);
+                        if (params.toString()) url += '?' + params.toString();
+
+                        const res = await fetch(url);
+                        const data = await res.json();
+                        treks.value = data.treks || [];
+                    } catch (e) {
+                        showAlert('Failed to fetch treks', 'danger');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const filteredTreks = computed(() => (treks && Array.isArray(treks.value)) ? treks.value : []);
+
+                const getDifficultyBadgeClass = (diff) => {
+                    if (diff === 'Easy') return 'badge-difficulty-easy';
+                    if (diff === 'Hard') return 'badge-difficulty-hard';
+                    return 'badge-difficulty-moderate';
+                };
+
+                const login = async () => {
+                    try {
+                        const res = await fetch('/api/auth/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(loginForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Login failed');
+
+                        token.value = data.token;
+                        user.value = data.user;
+                        localStorage.setItem('tma_token', data.token);
+                        localStorage.setItem('tma_user', JSON.stringify(data.user));
+
+                        showLoginModal.value = false;
+                        showAlert(`Welcome back, ${data.user.name}!`);
+
+                        if (data.user.role === 'admin') {
+                            currentTab.value = 'admin-dashboard';
+                            loadAdminData();
+                        } else if (data.user.role === 'staff') {
+                            currentTab.value = 'staff-dashboard';
+                            loadStaffTreks();
+                        } else if (data.user.role === 'user') {
+                            currentTab.value = 'my-bookings';
+                            loadMyBookings();
+                        }
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const register = async () => {
+                    try {
+                        const res = await fetch('/api/auth/register', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(registerForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Registration failed');
+
+                        token.value = data.token;
+                        user.value = data.user;
+                        localStorage.setItem('tma_token', data.token);
+                        localStorage.setItem('tma_user', JSON.stringify(data.user));
+
+                        showRegisterModal.value = false;
+                        showAlert('Account created successfully!');
+                        currentTab.value = 'my-bookings';
+                        loadMyBookings();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const logout = async () => {
+                    const roleName = user.value ? user.value.role.toUpperCase() : 'USER';
+                    const userName = user.value ? user.value.name : '';
+
+                    try {
+                        if (token.value) {
+                            await fetch('/api/auth/logout', {
+                                method: 'POST',
+                                headers: getHeaders()
+                            });
+                        }
+                    } catch (e) {
+                        console.log('Logout API call exception', e);
+                    }
+
+                    // Reset session storage & user tokens
+                    token.value = '';
+                    user.value = null;
+                    localStorage.removeItem('tma_token');
+                    localStorage.removeItem('tma_user');
+
+                    // Reset role specific reactive states
+                    myBookings.value = [];
+                    staffTreks.value = [];
+                    adminStats.value = {};
+                    adminUsers.value = [];
+                    adminBookings.value = [];
+
+                    // Switch tab back to public explore treks
+                    currentTab.value = 'treks';
+                    showAlert(`${roleName} (${userName}) logged out successfully.`, 'info');
+                };
+
+                const openProfileModal = () => {
+                    if (!user.value) return;
+                    profileForm.value = { name: user.value.name, contact: user.value.contact || '', password: '' };
+                    showProfileModal.value = true;
+                };
+
+                const updateProfile = async () => {
+                    try {
+                        const res = await fetch('/api/auth/profile', {
+                            method: 'PUT',
+                            headers: getHeaders(),
+                            body: JSON.stringify(profileForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        user.value = data.user;
+                        localStorage.setItem('tma_user', JSON.stringify(data.user));
+                        showProfileModal.value = false;
+                        showAlert('Profile updated successfully');
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const openNotificationsModal = async () => {
+                    try {
+                        const res = await fetch('/api/user/notifications', { headers: getHeaders() });
+                        const data = await res.json();
+                        notificationsList.value = data.notifications || [];
+                        showNotificationsModal.value = true;
+                    } catch (e) {
+                        showAlert('Failed to load notifications', 'danger');
+                    }
+                };
+
+                const openBookingModal = (trek) => {
+                    if (!user.value) {
+                        showLoginModal.value = true;
+                        showAlert('Please log in to book a trek.', 'warning');
+                        return;
+                    }
+                    selectedTrekForBooking.value = trek;
+                    bookingSlots.value = 1;
+                    paymentMethod.value = 'card';
+                };
+
+                const confirmBooking = async () => {
+                    if (!selectedTrekForBooking.value) return;
+                    try {
+                        const totalAmount = selectedTrekForBooking.value.price * bookingSlots.value;
+                        const res = await fetch(`/api/treks/${selectedTrekForBooking.value.id}/book`, {
+                            method: 'POST',
+                            headers: getHeaders(),
+                            body: JSON.stringify({
+                                slots: bookingSlots.value,
+                                payment_method: paymentMethod.value
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Booking failed');
+
+                        showAlert(`🎉 ${data.message} Payment of ₹${totalAmount.toLocaleString()} completed successfully via ${paymentMethod.value.toUpperCase()}!`, 'success');
+                        selectedTrekForBooking.value = null;
+                        await fetchTreks();
+                        await loadMyBookings();
+                        currentTab.value = 'my-bookings';
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const loadMyBookings = async () => {
+                    try {
+                        const res = await fetch('/api/user/bookings', { headers: getHeaders() });
+                        const data = await res.json();
+                        myBookings.value = data.bookings || [];
+                    } catch (e) {
+                        showAlert('Failed to load bookings', 'danger');
+                    }
+                };
+
+                const cancelBooking = async (id) => {
+                    if (!confirm('Are you sure you want to cancel this booking?')) return;
+                    try {
+                        const res = await fetch(`/api/user/bookings/${id}/cancel`, {
+                            method: 'POST',
+                            headers: getHeaders()
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert('Booking cancelled successfully');
+                        loadMyBookings();
+                        fetchTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const exportCSV = async () => {
+                    try {
+                        const res = await fetch('/api/user/export-history', {
+                            method: 'POST',
+                            headers: getHeaders()
+                        });
+                        const data = await res.json();
+                        showAlert('Celery Async Job Triggered! ' + data.message, 'info');
+                    } catch (e) {
+                        showAlert('Failed to trigger export', 'danger');
+                    }
+                };
+
+                const loadStaffTreks = async () => {
+                    try {
+                        const res = await fetch('/api/staff/treks', { headers: getHeaders() });
+                        const data = await res.json();
+                        staffTreks.value = data.treks || [];
+                    } catch (e) {
+                        showAlert('Failed to load staff treks', 'danger');
+                    }
+                };
+
+                const openStaffEditModal = (st) => {
+                    selectedStaffTrek.value = st;
+                    staffTrekForm.value = { available_slots: st.available_slots, status: st.status };
+                };
+
+                const updateStaffTrekStatus = async () => {
+                    try {
+                        const res = await fetch(`/api/staff/treks/${selectedStaffTrek.value.id}/status`, {
+                            method: 'PUT',
+                            headers: getHeaders(),
+                            body: JSON.stringify(staffTrekForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert('Trek status & slots updated');
+                        selectedStaffTrek.value = null;
+                        loadStaffTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const quickUpdateTrekStatus = async (trek, newStatus) => {
+                    try {
+                        const res = await fetch(`/api/staff/treks/${trek.id}/status`, {
+                            method: 'PUT',
+                            headers: getHeaders(),
+                            body: JSON.stringify({ status: newStatus })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert(`Trek "${trek.name}" status updated to ${newStatus}!`, 'success');
+                        await loadStaffTreks();
+                        await fetchTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const manageParticipantBooking = async (bookingId, newStatus) => {
+                    if (!confirm(`Are you sure you want to mark this booking as ${newStatus}?`)) return;
+                    try {
+                        const res = await fetch(`/api/staff/bookings/${bookingId}/manage`, {
+                            method: 'POST',
+                            headers: getHeaders(),
+                            body: JSON.stringify({ status: newStatus })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert(data.message, 'success');
+                        if (participantsModalData.value) {
+                            await viewParticipants(participantsModalData.value.trek);
+                        }
+                        await loadStaffTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const viewParticipants = async (trek) => {
+                    try {
+                        const res = await fetch(`/api/staff/treks/${trek.id}/participants`, { headers: getHeaders() });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to fetch participants');
+
+                        participantsModalData.value = {
+                            trek: trek,
+                            participants: data.participants || []
+                        };
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const loadAdminData = async () => {
+                    try {
+                        const res = await fetch('/api/admin/stats', { headers: getHeaders() });
+                        const data = await res.json();
+                        adminStats.value = data.stats || {};
+                        
+                        fetchAdminUsers();
+                        fetchAdminTreks();
+                        fetchAdminBookings();
+                    } catch (e) {
+                        showAlert('Failed to load admin stats', 'danger');
+                    }
+                };
+
+                const openAddStaffModal = () => {
+                    staffForm.value = { name: '', email: '', contact: '', expertise: '', password: '' };
+                    showAddStaffModal.value = true;
+                };
+
+                const saveStaff = async () => {
+                    try {
+                        const res = await fetch('/api/admin/staff', {
+                            method: 'POST',
+                            headers: getHeaders(),
+                            body: JSON.stringify(staffForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert('Trek Staff added successfully!');
+                        showAddStaffModal.value = false;
+                        fetchAdminUsers();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const fetchAdminUsers = async () => {
+                    const url = `/api/admin/users?search=${adminUserSearch.value}&role=${adminRoleFilter.value}`;
+                    const res = await fetch(url, { headers: getHeaders() });
+                    const data = await res.json();
+                    adminUsers.value = data.users || [];
+                    staffList.value = adminUsers.value.filter(u => u.role === 'staff');
+                };
+
+                const fetchAdminTreks = async () => {
+                    const res = await fetch('/api/treks', { headers: getHeaders() });
+                    const data = await res.json();
+                    allAdminTreks.value = data.treks || [];
+                };
+
+                const fetchAdminBookings = async () => {
+                    const res = await fetch('/api/admin/bookings', { headers: getHeaders() });
+                    const data = await res.json();
+                    adminBookings.value = data.bookings || [];
+                };
+
+                const changeUserStatus = async (userId, newStatus) => {
+                    try {
+                        const res = await fetch(`/api/admin/users/${userId}/status`, {
+                            method: 'PUT',
+                            headers: getHeaders(),
+                            body: JSON.stringify({ status: newStatus })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert(`Status updated to ${newStatus}`);
+                        fetchAdminUsers();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const openAddTrekModal = () => {
+                    trekForm.value = { id: null, name: '', location: '', difficulty: 'Moderate', duration: 3, total_slots: 20, price: 5000, start_date: '', end_date: '', description: '', assigned_staff_id: null };
+                    showTrekModal.value = true;
+                };
+
+                const editTrek = (t) => {
+                    trekForm.value = { ...t };
+                    showTrekModal.value = true;
+                };
+
+                const saveTrek = async () => {
+                    const url = trekForm.value.id ? `/api/admin/treks/${trekForm.value.id}` : '/api/admin/treks';
+                    const method = trekForm.value.id ? 'PUT' : 'POST';
+
+                    try {
+                        const res = await fetch(url, {
+                            method,
+                            headers: getHeaders(),
+                            body: JSON.stringify(trekForm.value)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error);
+
+                        showAlert('Trek saved successfully!');
+                        showTrekModal.value = false;
+                        fetchTreks();
+                        fetchAdminTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const deleteTrek = async (id) => {
+                    if (!confirm('Are you sure you want to remove this trek?')) return;
+                    try {
+                        const res = await fetch(`/api/admin/treks/${id}`, {
+                            method: 'DELETE',
+                            headers: getHeaders()
+                        });
+                        if (!res.ok) throw new Error('Delete failed');
+                        showAlert('Trek removed successfully');
+                        fetchTreks();
+                        fetchAdminTreks();
+                    } catch (e) {
+                        showAlert(e.message, 'danger');
+                    }
+                };
+
+                const triggerMonthlyReport = async () => {
+                    try {
+                        const res = await fetch('/api/admin/trigger-monthly-report', { method: 'POST', headers: getHeaders() });
+                        const data = await res.json();
+                        showAlert('Celery Monthly Report Job: ' + data.message, 'success');
+                    } catch (e) {
+                        showAlert('Failed to trigger monthly report', 'danger');
+                    }
+                };
+
+                const triggerDailyReminders = async () => {
+                    try {
+                        const res = await fetch('/api/admin/trigger-daily-reminders', { method: 'POST', headers: getHeaders() });
+                        const data = await res.json();
+                        showAlert('Celery Daily Reminders Job: ' + data.message, 'success');
+                    } catch (e) {
+                        showAlert('Failed to trigger daily reminders', 'danger');
+                    }
+                };
+
+                onMounted(() => {
+                    currentTab.value = 'treks';
+                    if (user.value) {
+                        if (user.value.role === 'admin') {
+                            currentTab.value = 'admin-dashboard';
+                            loadAdminData();
+                        } else if (user.value.role === 'staff') {
+                            currentTab.value = 'staff-dashboard';
+                            loadStaffTreks();
+                        } else if (user.value.role === 'user') {
+                            currentTab.value = 'my-bookings';
+                            loadMyBookings();
+                        }
+                    }
+                    fetchTreks();
+                });
+
+                return {
+                    currentTab, adminSubTab, loading, alertMessage, alertType, token, user,
+                    treks, myBookings, staffTreks, adminStats, adminUsers, adminBookings, staffList, allAdminTreks,
+                    searchQuery, difficultyFilter, maxPriceFilter, adminUserSearch, adminRoleFilter,
+                    showLoginModal, showRegisterModal, showTrekModal, showAddStaffModal, showProfileModal, showNotificationsModal,
+                    selectedTrekForBooking, selectedStaffTrek, bookingSlots, paymentMethod, paymentCard, paymentUPI, participantsModalData, notificationsList,
+                    loginForm, registerForm, staffForm, profileForm, staffTrekForm, trekForm, filteredTreks, getDifficultyBadgeClass,
+                    login, register, logout, openProfileModal, updateProfile, openNotificationsModal, openBookingModal, confirmBooking,
+                    loadMyBookings, cancelBooking, exportCSV, loadStaffTreks, openStaffEditModal, updateStaffTrekStatus, viewParticipants,
+                    quickUpdateTrekStatus, manageParticipantBooking,
+                    loadAdminData, openAddStaffModal, saveStaff, fetchAdminUsers, changeUserStatus,
+                    openAddTrekModal, editTrek, saveTrek, deleteTrek, triggerMonthlyReport, triggerDailyReminders, fetchTreks
+                };
+            }
+        });
+
+        app.config.errorHandler = function(err, instance, info) {
+            console.error('Vue Rendering Error:', err, info);
+            var div = document.getElementById('debug-error-banner');
+            if (!div) {
+                div = document.createElement('div');
+                div.id = 'debug-error-banner';
+                div.style.cssText = 'position:fixed;top:0;left:0;width:100%;z-index:999999;background:#dc2626;color:white;padding:16px;font-family:system-ui,sans-serif;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+                (document.body || document.documentElement).appendChild(div);
+            }
+            div.innerHTML = '<strong>⚠️ TMA Vue Error:</strong> ' + err.message + ' (' + info + ')';
+        };
+
+        app.mount('#app');
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initTmaApp);
+    } else {
+        initTmaApp();
+    }
+    </script>
+</body>
+</html>

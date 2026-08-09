@@ -1,0 +1,105 @@
+
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>TMA Monthly Activity Report - August 2026</title>
+            <style>
+                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #1e293b; background: #f8fafc; }
+                .container { max-width: 850px; margin: auto; background: white; padding: 35px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+                h1 { color: #0f766e; border-bottom: 3px solid #14b8a6; padding-bottom: 12px; font-size: 26px; }
+                .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 25px 0; }
+                .card { background: #f1f5f9; padding: 18px; border-radius: 8px; text-align: center; border-left: 4px solid #0f766e; }
+                .card h3 { margin: 0; color: #64748b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+                .card p { margin: 8px 0 0; font-size: 24px; font-weight: bold; color: #0f766e; }
+                table { width: 100%; border-collapse: collapse; margin-top: 25px; font-size: 14px; }
+                th, td { padding: 12px 15px; border: 1px solid #e2e8f0; text-align: left; }
+                th { background-color: #0f766e; color: white; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+                tr:nth-child(even) { background-color: #f8fafc; }
+                .badge { background-color: #10b981; color: white; padding: 4px 8px; border-radius: 12px; font-size: 12px; }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>Trekking Management Application - Monthly Performance Report</h1>
+                <p style="color: #64748b; font-size: 15px;">Report Generated: <strong>August 2026</strong></p>
+                
+                <div class="stat-grid">
+                    <div class="card">
+                        <h3>Total Treks</h3>
+                        <p>4</p>
+                    </div>
+                    <div class="card">
+                        <h3>Total Trekkers</h3>
+                        <p>5</p>
+                    </div>
+                    <div class="card">
+                        <h3>Total Bookings</h3>
+                        <p>8</p>
+                    </div>
+                    <div class="card">
+                        <h3>Total Revenue</h3>
+                        <p>₹211,100.00</p>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 30px; color: #334155;">Active Trek Routes Summary</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Trek Name</th>
+                            <th>Location</th>
+                            <th>Difficulty</th>
+                            <th>Price (₹)</th>
+                            <th>Available / Total Slots</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        
+                        <tr>
+                            <td><strong>Himalayan Roopkund Summit</strong></td>
+                            <td>Uttarakhand, India</td>
+                            <td>Hard</td>
+                            <td>₹14500.0</td>
+                            <td>65 / 66</td>
+                            <td><span class="badge">Open</span></td>
+                        </tr>
+            
+                        <tr>
+                            <td><strong>Valley of Flowers Explorer</strong></td>
+                            <td>Chamoli, Uttarakhand</td>
+                            <td>Easy</td>
+                            <td>₹8200.0</td>
+                            <td>16 / 25</td>
+                            <td><span class="badge">Open</span></td>
+                        </tr>
+            
+                        <tr>
+                            <td><strong>Kedarkantha Winter Snow Trek</strong></td>
+                            <td>Govind Pashu Vihar</td>
+                            <td>Moderate</td>
+                            <td>₹9800.0</td>
+                            <td>14 / 20</td>
+                            <td><span class="badge">Open</span></td>
+                        </tr>
+            
+                        <tr>
+                            <td><strong>Manali Spiti Pass</strong></td>
+                            <td>Himachal Pradesh</td>
+                            <td>Hard</td>
+                            <td>₹12000.0</td>
+                            <td>7 / 15</td>
+                            <td><span class="badge">Open</span></td>
+                        </tr>
+            
+                    </tbody>
+                </table>
+                
+                <div style="margin-top: 40px; border-top: 1px solid #e2e8f0; padding-top: 15px; font-size: 12px; color: #94a3b8; text-align: center;">
+                    System generated monthly automated report via Celery & Redis.
+                </div>
+            </div>
+        </body>
+        </html>
+        

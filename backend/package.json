@@ -1,0 +1,9 @@
+{
+  "name": "trekking-management-app-v2",
+  "version": "2.0.0",
+  "description": "Trekking Management Application V2 for IIT Madras MAD2 Submission",
+  "scripts": {
+    "start": "./run.sh",
+    "dev": "./run.sh"
+  }
+}
